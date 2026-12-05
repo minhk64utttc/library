@@ -49,7 +49,10 @@ async function load(): Promise<void> {
       });
     reservations.value = reservationResult.items;
     total.value = reservationResult.total;
-    editionOptions.value = [];
+    if (canManage.value) {
+      if (!borrowers.value.length) borrowers.value = await circApi.searchBorrowers(form.search.trim());
+      if (!editionOptions.value.length) await onSearchEditions();
+    }
   } catch {
     errorMessage.value = 'Không tải được dữ liệu đặt trước.';
   } finally {
@@ -165,7 +168,7 @@ watch(() => route.fullPath, () => {
         <label>
           Bạn đọc
           <select v-model="form.borrowerId" required>
-            <option value="">—</option>
+            <option value="">{{ borrowers.length ? `— Chọn bạn đọc (${borrowers.length}) —` : '— Tìm bạn đọc ở ô trên —' }}</option>
             <option v-for="borrower in borrowers" :key="borrower.id" :value="borrower.id">
               {{ borrower.fullName ?? borrower.email }} · {{ borrower.cardNumber ?? 'Chưa có mã thẻ' }} · {{ cardStatusLabels[borrower.cardStatus] }}
             </option>
@@ -178,7 +181,7 @@ watch(() => route.fullPath, () => {
         <label>
           Ấn bản
           <select v-model="form.editionId" required>
-            <option value="">—</option>
+            <option value="">{{ editionOptions.length ? `— Chọn ấn bản (${editionOptions.length}) —` : '— Tìm ấn bản ở ô trên —' }}</option>
             <option v-for="option in editionOptions" :key="option.id" :value="option.id">
               {{ option.label }}
             </option>
