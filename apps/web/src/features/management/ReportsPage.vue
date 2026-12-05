@@ -32,6 +32,37 @@ function apply(): void {
   void router.replace({ name: 'management-reports', query: { from: from.value, to: to.value } });
 }
 
+function csvCell(value: unknown): string {
+  let text = value == null ? '' : String(value);
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function exportCsv(): void {
+  if (!summary.value) return;
+  const s = summary.value;
+  const rows: unknown[][] = [
+    ['Mục', 'Chỉ số', 'Giá trị'],
+    ['Kỳ báo cáo', 'Từ ngày', s.from],
+    ['Kỳ báo cáo', 'Đến ngày', s.to],
+    ['Lưu thông', 'Lượt mượn', s.borrowedCount],
+    ['Lưu thông', 'Lượt trả', s.returnedCount],
+    ['Lưu thông', 'Khoản mượn quá hạn hiện tại', s.overdueCount],
+    ['Khoản phạt', 'Phạt phát sinh trong kỳ (VND)', s.finesCreated],
+    ['Khoản phạt', 'Đã thu trong kỳ (VND)', s.finesCollected],
+    ['Khoản phạt', 'Đã miễn trong kỳ (VND)', s.finesWaived],
+    ...s.copyStatus.map((entry) => ['Tình trạng bản sao', statusLabels[entry.status] ?? entry.status, entry.count]),
+    ...s.popularWorks.map((work) => ['Tài liệu được mượn nhiều', work.title, work.borrowCount]),
+  ];
+  const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `bao-cao-thu-vien-${s.from}-den-${s.to}.csv`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 watch(() => [route.query.from, route.query.to], ([queryFrom, queryTo]) => {
   if (typeof queryFrom === 'string') from.value = queryFrom;
   if (typeof queryTo === 'string') to.value = queryTo;
@@ -46,6 +77,7 @@ watch(() => [route.query.from, route.query.to], ([queryFrom, queryTo]) => {
       <label>Từ ngày<input v-model="from" type="date" required /></label>
       <label>Đến ngày<input v-model="to" type="date" required /></label>
       <button type="submit" :disabled="loading">{{ loading ? 'Đang tải…' : 'Xem báo cáo' }}</button>
+      <button type="button" class="reports__export" :disabled="loading || !summary" @click="exportCsv">Xuất CSV</button>
     </form>
     <p v-if="error" class="reports__message reports__message--error" role="alert">{{ error }}</p>
     <p v-if="loading" class="reports__empty" role="status">Đang tổng hợp số liệu…</p>
@@ -79,6 +111,8 @@ watch(() => [route.query.from, route.query.to], ([queryFrom, queryTo]) => {
 .reports__filters label { display: grid; gap: 6px; min-width: 180px; font-size: .81rem; font-weight: 600; }
 .reports__filters input { min-height: 39px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
 .reports__filters button { min-height: 39px; padding: 0 15px; color: white; background: var(--navy); border: 0; border-radius: 7px; font: inherit; font-weight: 650; cursor: pointer; }
+.reports__filters button.reports__export { color: var(--navy); background: #fff; border: 1px solid var(--line); }
+.reports__filters button:disabled { opacity: .55; cursor: not-allowed; }
 .reports__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin: 16px 0; }
 .reports__cards article, .reports__panel { padding: 17px; background: white; border: 1px solid var(--line); border-radius: 10px; }
 .reports__cards span, .reports__cards strong { display: block; }
