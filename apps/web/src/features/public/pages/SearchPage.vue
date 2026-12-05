@@ -98,6 +98,19 @@ function clearFilters(): void { Object.assign(form, { q: '', subject: '', author
 function changePage(page: number): void { void router.push({ query: { ...route.query, page: String(page) } }); }
 function availability(record: PublicRecordDto): number { return record.editions.reduce((sum, edition) => sum + edition.availableCount, 0); }
 function totalCopies(record: PublicRecordDto): number { return record.editions.reduce((sum, edition) => sum + edition.totalCount, 0); }
+function displayedEdition(record: PublicRecordDto) {
+  const matchesYear = (edition: PublicRecordDto['editions'][number]) => {
+    const year = edition.publishYear;
+    return (form.yearFrom === '' || (year !== null && year >= Number(form.yearFrom)))
+      && (form.yearTo === '' || (year !== null && year <= Number(form.yearTo)));
+  };
+  const matchesLanguage = (edition: PublicRecordDto['editions'][number]) =>
+    !form.language || edition.language?.toLocaleLowerCase() === form.language.toLocaleLowerCase();
+  const matchesPublisher = (edition: PublicRecordDto['editions'][number]) =>
+    !form.publisher || edition.publisherName?.toLocaleLowerCase() === form.publisher.toLocaleLowerCase();
+  return record.editions.find(edition => matchesYear(edition) && matchesLanguage(edition) && matchesPublisher(edition))
+    ?? record.editions[0];
+}
 function locations(record: PublicRecordDto): string { return [...new Set(record.editions.flatMap(edition => edition.copies.filter(copy => copy.status === 'available').map(copy => copy.locationName).filter(Boolean)))].join(' · '); }
 watch(() => route.fullPath, () => { filterSnapshot = null; filterDialog.value?.close(); void loadFromUrl(); });
 onMounted(async () => {
@@ -167,8 +180,8 @@ onBeforeUnmount(() => { mobileQuery?.removeEventListener('change', updateMobile)
           <div class="public-book-card__body">
             <h2><RouterLink :to="{ path: `/books/${record.id}`, query: { from: route.fullPath } }">{{ record.title }}</RouterLink></h2>
             <p>{{ record.author || 'Chưa cập nhật tác giả' }}</p>
-            <p>{{ [record.editions[0]?.publisherName, record.editions[0]?.publishYear, record.editions[0]?.language ? languageLabel(record.editions[0].language) : null].filter(Boolean).join(' · ') || 'Chưa cập nhật thông tin xuất bản' }}</p>
-            <dl><div v-if="record.subject"><dt>Chủ đề</dt><dd>{{ record.subject }}</dd></div><div v-if="record.editions[0]?.isbn"><dt>ISBN</dt><dd>{{ record.editions[0]?.isbn }}</dd></div></dl>
+            <p>{{ [displayedEdition(record)?.publisherName, displayedEdition(record)?.publishYear, displayedEdition(record)?.language ? languageLabel(displayedEdition(record)!.language!) : null].filter(Boolean).join(' · ') || 'Chưa cập nhật thông tin xuất bản' }}</p>
+            <dl><div v-if="record.subject"><dt>Chủ đề</dt><dd>{{ record.subject }}</dd></div><div v-if="displayedEdition(record)?.isbn"><dt>ISBN</dt><dd>{{ displayedEdition(record)?.isbn }}</dd></div></dl>
             <span class="status-badge" :data-state="availability(record) ? 'available' : 'reserved'">{{ availability(record) }}/{{ totalCopies(record) }} bản sẵn sàng</span>
             <p v-if="locations(record)" class="public-book-card__shelf">Vị trí: {{ locations(record) }}</p>
           </div>

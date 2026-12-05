@@ -91,7 +91,7 @@ export class FinesService {
     }
     const now = this.clock.now();
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey})::bigint)`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey})::bigint)`;
       await tx.$queryRaw`SELECT id FROM "Fine" WHERE id = ${id} FOR UPDATE`;
       const prior = await tx.finePayment.findUnique({ where: { idempotencyKey }, include: RECEIPT_INCLUDE });
       if (prior) {

@@ -87,4 +87,8 @@ async function onLogout(): Promise<void> {
 <style scoped>
 .change-password--embedded { max-width: 620px; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .change-password--embedded > form { margin-top: 24px; }
+.change-password__footer { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e4e9f1; color: #68768a; font-size: .78rem; }
+.change-password__footer span { min-width: 0; overflow-wrap: anywhere; }
+.change-password__footer .link-button { flex: 0 0 auto; margin-left: auto; }
+@media (max-width: 420px) { .change-password__footer { align-items: flex-start; flex-wrap: wrap; } .change-password__footer .link-button { margin-left: 0; } }
 </style>

@@ -222,9 +222,8 @@ onMounted(() => void load());
                 <button type="submit" :disabled="Boolean(pendingId)">{{ pendingId === card.id ? 'Đang lưu…' : card.status === 'locked' ? 'Mở khóa thẻ' : 'Khóa thẻ' }}</button>
               </form>
             </details>
-          </div>
-          <details class="library-card__history">
-            <summary>Lịch sử thao tác ({{ card.events.length }})</summary>
+            <details class="library-card__history">
+              <summary>Lịch sử ({{ card.events.length }})</summary>
             <ol>
               <li v-for="event in card.events" :key="event.id">
                 <strong>{{ eventLabels[event.action] || event.action }}</strong>
@@ -233,7 +232,8 @@ onMounted(() => void load());
                 <span v-if="event.reason">{{ event.reason }}</span>
               </li>
             </ol>
-          </details>
+            </details>
+          </div>
         </article>
       </div>
       <p v-else class="empty-state">Chưa có thẻ nào trong bộ lọc hiện tại.</p>
@@ -267,17 +267,21 @@ onMounted(() => void load());
 .library-card__email { margin: 0; color: var(--muted); font-size: .78rem; }
 .library-card__expiry { margin: 16px 0 8px; font-size: .82rem; }
 .library-card__reason { color: #8a404d; font-size: .79rem; }
-.library-card__actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
-.library-card__actions details, .library-card__history { min-width: 140px; }
-.library-card summary { width: fit-content; padding: 8px 11px; color: var(--navy); background: #f4f7fd; border: 1px solid #cbd8eb; border-radius: 8px; cursor: pointer; font-size: .78rem; font-weight: 600; }
+.library-card__actions { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; margin: 14px 0 2px; overflow-x: auto; padding-bottom: 2px; }
+.library-card__actions > details { flex: 0 0 auto; min-width: 0; }
+.library-card__actions > details[open] { flex: 1 0 100%; }
+.library-card summary { display: flex; width: fit-content; min-height: 36px; align-items: center; gap: 12px; padding: 7px 11px; color: var(--navy); background: #f4f7fd; border: 1px solid #cbd8eb; border-radius: 8px; cursor: pointer; font-size: .78rem; font-weight: 600; list-style: none; }
+.library-card summary::-webkit-details-marker { display: none; }
+.library-card summary::after { content: '⌄'; color: #74829a; font-size: .85rem; line-height: 1; transition: transform .16s ease; }
+.library-card details[open] > summary::after { transform: rotate(180deg); }
 .library-card details form { min-width: min(380px, calc(100vw - 80px)); margin-top: 10px; padding: 14px; background: #f8faff; border: 1px solid var(--line); border-radius: 10px; }
 .library-card details form label { min-width: 100%; }
 .library-card details textarea { min-height: 65px; }
-.library-card__history { margin-top: 12px; }
-.library-card__history ol { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 22px; }
+.library-card__history { position: relative; }
+.library-card__history ol { display: grid; gap: 10px; margin: 10px 0 0; padding: 12px 12px 12px 32px; background: #f8faff; border: 1px solid var(--line); border-radius: 10px; }
 .library-card__history li { display: grid; gap: 3px; color: var(--muted); font-size: .76rem; }
 .library-card__history li strong { color: var(--ink); }
 .cards__notice { padding: 11px 13px; color: #2f6451; background: #e8f5ed; border: 1px solid #c8e4d1; border-radius: 8px; font-size: .83rem; }
 .cards__pagination { display: flex; justify-content: center; align-items: center; gap: 15px; margin: 22px 0 0; color: var(--muted); font-size: .82rem; }
-@media (max-width: 540px) { .library-card { padding: 15px; } .library-card__top { flex-direction: column; } }
+@media (max-width: 540px) { .library-card { padding: 15px; } .library-card__top { flex-direction: column; } .library-card__actions { gap: 7px; } .library-card__actions summary { min-height: 34px; padding: 6px 9px; font-size: .74rem; } }
 </style>

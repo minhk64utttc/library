@@ -15,6 +15,7 @@ const notice = ref('');
 const photoBusy = ref(false);
 const photoError = ref('');
 const photoNotice = ref('');
+const photoVersion = ref(Date.now());
 const cardActivity = ref<MyCardActivityDto | null>(null);
 const cardError = ref('');
 async function loadCardActivity(): Promise<void> {
@@ -111,6 +112,7 @@ async function changePhoto(event: Event): Promise<void> {
   photoBusy.value = true;
   try {
     profile.value = await uploadMyProfilePhoto(file);
+    photoVersion.value = Date.now();
     photoNotice.value = 'Ảnh hồ sơ đã được cập nhật.';
   } catch (cause) {
     photoError.value = cause instanceof ApiError && cause.status === 400
@@ -129,6 +131,7 @@ async function removePhoto(): Promise<void> {
   photoNotice.value = '';
   try {
     profile.value = await removeMyProfilePhoto();
+    photoVersion.value = Date.now();
     photoNotice.value = 'Đã xóa ảnh hồ sơ.';
   } catch {
     photoError.value = 'Không xóa được ảnh hồ sơ. Vui lòng thử lại.';
@@ -153,7 +156,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', beforeUnload)
     <p v-else-if="error && !profile" role="alert">{{ error }}</p>
     <div v-else-if="profile" class="reader-profile__folio">
       <aside class="reader-profile__identity" aria-label="Thông tin tài khoản">
-        <img v-if="profile.photoUrl" class="reader-profile__photo" :src="profile.photoUrl" alt="Ảnh hồ sơ bạn đọc" />
+        <img v-if="profile.photoUrl" class="reader-profile__photo" :src="`${profile.photoUrl}?v=${photoVersion}`" alt="Ảnh hồ sơ bạn đọc" />
         <span v-else class="reader-profile__seal" aria-hidden="true">{{ form.fullName.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'T' }}</span>
         <div class="reader-profile__photo-tools">
           <label class="reader-profile__photo-picker" :class="{ 'reader-profile__photo-picker--busy': photoBusy }">
