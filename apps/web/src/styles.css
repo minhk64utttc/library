@@ -283,3 +283,10 @@ td input, td select { min-width: 120px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+@media print {
+  body { background: #fff !important; }
+  .sidebar, .sidebar-backdrop, .staff-layout__header, .public-layout__header, .reader-layout__header, button { display: none !important; }
+  .staff-layout__content, .staff-layout--collapsed .staff-layout__content { margin-left: 0 !important; }
+  .staff-layout__main { padding: 0 !important; }
+  .staff-layout__workspace { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}
