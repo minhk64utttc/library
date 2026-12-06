@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { Prisma } from '@prisma/client';
 import type {
@@ -105,7 +106,7 @@ export class CardsService {
           throw new ConflictException({ code: 'CARD_EXISTS', message: 'Bạn đọc đã có thẻ, hãy dùng chức năng gia hạn hoặc khóa thẻ' });
         }
         const created = await tx.libraryCard.create({
-          data: { accountId: input.accountId, cardNumber: input.cardNumber, expiresAt },
+          data: { accountId: input.accountId, cardNumber: input.cardNumber ?? this.generateCardNumber(now), expiresAt },
         });
         await tx.libraryCardEvent.create({
           data: { cardId: created.id, actorId, action: 'issued', reason: 'Cấp thẻ mới', newExpiresAt: expiresAt },
@@ -151,7 +152,7 @@ export class CardsService {
           select: { id: true },
         });
         const created = await tx.libraryCard.create({
-          data: { accountId: account.id, cardNumber: input.cardNumber, expiresAt },
+          data: { accountId: account.id, cardNumber: input.cardNumber ?? this.generateCardNumber(now), expiresAt },
         });
         await tx.libraryCardEvent.create({
           data: { cardId: created.id, actorId, action: 'issued', reason: 'Tạo hồ sơ bạn đọc và cấp thẻ tại quầy', newExpiresAt: expiresAt },
@@ -300,5 +301,9 @@ export class CardsService {
         createdAt: event.createdAt.toISOString(),
       })),
     };
+  }
+
+  private generateCardNumber(now: Date): string {
+    return `UTC-${now.getFullYear()}-${randomBytes(8).toString('hex').toUpperCase()}`;
   }
 }

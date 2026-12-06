@@ -9,7 +9,7 @@ const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải the
 
 export const libraryCardCreateSchema = z.object({
   accountId: z.string().min(1).max(100),
-  cardNumber: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Mã thẻ chỉ gồm chữ, số và dấu gạch ngang').transform((value) => value.toUpperCase()),
+  cardNumber: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Mã thẻ chỉ gồm chữ, số và dấu gạch ngang').transform((value) => value.toUpperCase()).optional(),
   expiresOn: dateOnlySchema,
 });
 
@@ -20,7 +20,7 @@ export const libraryCardCreateReaderSchema = z.object({
   fullName: z.string().trim().min(1).max(200),
   readerGroup: z.enum(['student', 'lecturer', 'staff', 'other']).default('student'),
   password: z.string().min(8).max(200),
-  cardNumber: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Mã thẻ chỉ gồm chữ, số và dấu gạch ngang').transform((value) => value.toUpperCase()),
+  cardNumber: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Mã thẻ chỉ gồm chữ, số và dấu gạch ngang').transform((value) => value.toUpperCase()).optional(),
   expiresOn: dateOnlySchema,
 });
 

@@ -72,9 +72,17 @@ export class CopiesService {
         }
 
         const prefix = edition.callNumber.trim().replace(/\s+/g, '-');
-        const existing = await tx.copy.count({ where: { editionId: edition.id } });
+        const codePrefix = `${prefix}-`;
+        const existingCodes = await tx.copy.findMany({
+          where: { editionId: edition.id, code: { startsWith: codePrefix } },
+          select: { code: true },
+        });
+        const highestSequence = existingCodes.reduce((highest, copy) => {
+          const suffix = copy.code.slice(codePrefix.length);
+          return /^\d+$/.test(suffix) ? Math.max(highest, Number(suffix)) : highest;
+        }, 0);
         const generated = Array.from({ length: input.count }, (_, index) =>
-          `${prefix}-${String(existing + index + 1).padStart(4, '0')}`,
+          `${codePrefix}${String(highestSequence + index + 1).padStart(4, '0')}`,
         );
         await tx.copy.createMany({
           data: generated.map((code) => ({

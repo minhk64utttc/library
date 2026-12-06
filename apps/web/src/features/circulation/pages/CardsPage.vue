@@ -18,13 +18,20 @@ const pendingId = ref('');
 const error = ref('');
 const notice = ref('');
 const search = reactive({ q: '', status: '' as LibraryCardStatus | '' });
-const issueForm = reactive({ accountId: '', cardNumber: '', expiresOn: '' });
-const newReaderForm = reactive({ fullName: '', email: '', readerGroup: 'student' as 'student' | 'lecturer' | 'staff' | 'other', password: '', cardNumber: '', expiresOn: '' });
+const issueForm = reactive({ accountId: '', cardNumber: generateCardNumber(), expiresOn: '' });
+const newReaderForm = reactive({ fullName: '', email: '', readerGroup: 'student' as 'student' | 'lecturer' | 'staff' | 'other', password: '', cardNumber: generateCardNumber(), expiresOn: '' });
 const renewForms = reactive<Record<string, { expiresOn: string; reason: string }>>({});
 const actionReasons = reactive<Record<string, string>>({});
 
 const statusLabels: Record<LibraryCardStatus, string> = { active: 'Đang hiệu lực', locked: 'Đang khóa', expired: 'Đã hết hạn' };
 const eventLabels: Record<string, string> = { issued: 'Cấp thẻ', renewed: 'Gia hạn', locked: 'Khóa thẻ', active: 'Mở khóa' };
+
+function generateCardNumber(): string {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `UTC-${new Date().getFullYear()}-${suffix}`;
+}
 
 function listQuery(page: number) {
   return {
@@ -82,9 +89,9 @@ async function issue(): Promise<void> {
   error.value = '';
   notice.value = '';
   try {
-    await cardsApi.issueCard(issueForm);
-    notice.value = 'Đã cấp thẻ và ghi lịch sử.';
-    issueForm.cardNumber = '';
+    const card = await cardsApi.issueCard(issueForm);
+    notice.value = `Đã cấp thẻ ${card.cardNumber} và ghi lịch sử.`;
+    issueForm.cardNumber = generateCardNumber();
     issueForm.expiresOn = '';
     await Promise.all([load(), searchBorrowers()]);
   } catch (cause) {
@@ -104,7 +111,7 @@ async function createReaderAndIssue(): Promise<void> {
   try {
     const card = await cardsApi.createReaderAndIssueCard(newReaderForm);
     notice.value = `Đã tạo hồ sơ ${card.borrowerName} và cấp thẻ ${card.cardNumber}. Bạn đọc cần đổi mật khẩu khi đăng nhập lần đầu.`;
-    Object.assign(newReaderForm, { fullName: '', email: '', password: '', cardNumber: '', expiresOn: '' });
+    Object.assign(newReaderForm, { fullName: '', email: '', password: '', cardNumber: generateCardNumber(), expiresOn: '' });
     await Promise.all([load(), searchBorrowers()]);
   } catch (cause) {
     error.value = cause instanceof ApiError && cause.code === 'EMAIL_IN_USE'
@@ -174,7 +181,7 @@ onMounted(() => {
     <header class="cards__heading">
       <p class="eyebrow">Lưu thông</p>
       <h1 id="cards-title">Cấp thẻ thư viện</h1>
-      <p>Chọn bạn đọc chưa có thẻ, nhập mã thẻ và ngày hết hạn để ghi nhận cấp mới. Danh sách phía dưới dùng để tra cứu, gia hạn hoặc khóa thẻ đã cấp.</p>
+      <p>Chọn bạn đọc chưa có thẻ; mã thẻ được tự sinh và có thể chỉnh sửa trước khi cấp. Danh sách phía dưới dùng để tra cứu, gia hạn hoặc khóa thẻ đã cấp.</p>
     </header>
 
     <fieldset class="cards__issue">
@@ -190,7 +197,7 @@ onMounted(() => {
           <select v-model="newReaderForm.readerGroup"><option value="student">Sinh viên</option><option value="lecturer">Giảng viên</option><option value="staff">Cán bộ, nhân viên</option><option value="other">Khác</option></select>
         </label>
         <label>Mật khẩu tạm thời<input v-model="newReaderForm.password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
-        <label>Mã thẻ<input v-model="newReaderForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" placeholder="Ví dụ: UTC-2026-001" /></label>
+        <div class="cards__card-number"><label>Mã thẻ<input v-model="newReaderForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" /></label><button type="button" class="cards__secondary" @click="newReaderForm.cardNumber = generateCardNumber()">Tạo mã khác</button><small>Tự sinh theo dạng UTC-năm-mã duy nhất.</small></div>
         <label>Ngày hết hạn<input v-model="newReaderForm.expiresOn" type="date" required /></label>
         <p class="cards__hint">Tài khoản chỉ có quyền Bạn đọc. Mật khẩu tạm thời sẽ phải đổi khi đăng nhập lần đầu.</p>
         <button type="submit" :disabled="issuing">{{ issuing ? 'Đang tạo và cấp thẻ…' : 'Tạo bạn đọc và cấp thẻ' }}</button>
@@ -207,7 +214,7 @@ onMounted(() => {
           <label>Chọn bạn đọc
             <select v-model="issueForm.accountId" required><option value="">Chọn bạn đọc</option><option v-for="borrower in borrowers" :key="borrower.id" :value="borrower.id">{{ borrower.fullName }} · {{ borrower.email }}</option></select>
           </label>
-          <label>Mã thẻ<input v-model="issueForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" placeholder="Ví dụ: UTC-2026-001" /></label>
+          <div class="cards__card-number"><label>Mã thẻ<input v-model="issueForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" /></label><button type="button" class="cards__secondary" @click="issueForm.cardNumber = generateCardNumber()">Tạo mã khác</button><small>Tự sinh theo dạng UTC-năm-mã duy nhất.</small></div>
           <label>Ngày hết hạn<input v-model="issueForm.expiresOn" type="date" required /></label>
           <button type="submit" :disabled="issuing || !issueForm.accountId">{{ issuing ? 'Đang cấp…' : 'Cấp thẻ' }}</button>
         </form>
@@ -294,6 +301,10 @@ onMounted(() => {
 .cards__mode button[aria-pressed="true"] { color: #fff; background: var(--navy); border-color: var(--navy); }
 .cards__borrower-search label { flex: 1 1 260px; }
 .cards__issue-form label { flex: 1 1 190px; }
+.cards__card-number { display: grid; flex: 1 1 260px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 8px; }
+.cards__card-number label { min-width: 0; }
+.cards__card-number small { grid-column: 1 / -1; color: var(--muted); font-size: .72rem; }
+.cards__secondary { color: var(--navy); background: #fff; border: 1px solid var(--line); }
 .cards__filters { margin-bottom: 18px; padding: 17px; background: #f8faff; border: 1px solid var(--line); border-radius: 11px; }
 .cards__filters label { flex: 1 1 190px; }
 .cards__hint, .cards__count { color: var(--muted); font-size: .82rem; }

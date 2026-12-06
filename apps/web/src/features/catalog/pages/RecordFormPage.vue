@@ -6,6 +6,7 @@ import type { EditionInput, PublisherDto, RecordInput } from '@thu-vien/shared';
 import { ApiError } from '@/shared/api/client';
 import * as catalogApi from '../api';
 import { statusLabel } from '../status';
+import { suggestCallNumber, suggestClassification } from '../classification';
 import { loadSearchFacets } from '@/features/public/api';
 import { languageLabel } from '@/shared/language-label';
 
@@ -16,6 +17,7 @@ interface EditionForm {
   publishYear: string;
   editionNo: string;
   callNumber: string;
+  callNumberAuto: boolean;
 }
 
 const route = useRoute();
@@ -30,6 +32,8 @@ const form = reactive({
   subject: '',
   classification: '',
 });
+const classificationSuggestion = computed(() => suggestClassification(form.subject));
+let lastAutomaticClassification = '';
 
 const editions = ref<EditionForm[]>([emptyEdition()]);
 const publishers = ref<PublisherDto[]>([]);
@@ -49,7 +53,7 @@ const languages = [
 ];
 
 function emptyEdition(): EditionForm {
-  return { publisherId: '', isbn: '', language: '', publishYear: '', editionNo: '', callNumber: '' };
+  return { publisherId: '', isbn: '', language: '', publishYear: '', editionNo: '', callNumber: '', callNumberAuto: true };
 }
 
 function addEdition(): void {
@@ -110,6 +114,7 @@ async function load(): Promise<void> {
               publishYear: edition.publishYear === null ? '' : String(edition.publishYear),
               editionNo: edition.editionNo === null ? '' : String(edition.editionNo),
               callNumber: edition.callNumber ?? '',
+              callNumberAuto: !edition.callNumber,
             }))
           : [emptyEdition()];
     }
@@ -120,6 +125,33 @@ async function load(): Promise<void> {
     loading.value = false;
   }
 }
+
+function applyClassificationSuggestion(): void {
+  if (!classificationSuggestion.value) return;
+  form.classification = classificationSuggestion.value.code;
+  lastAutomaticClassification = classificationSuggestion.value.code;
+}
+
+watch(() => form.subject, () => {
+  const suggestion = classificationSuggestion.value;
+  const canReplacePreviousSuggestion = !form.classification.trim() || form.classification === lastAutomaticClassification;
+  if (canReplacePreviousSuggestion) {
+    form.classification = suggestion?.code ?? '';
+    lastAutomaticClassification = suggestion?.code ?? '';
+  }
+});
+
+watch(() => [form.classification, form.author, form.title, editions.value.map((edition) => edition.publishYear).join('|')], () => {
+  for (const edition of editions.value) {
+    if (!edition.callNumberAuto) continue;
+    edition.callNumber = suggestCallNumber({
+      classification: form.classification || classificationSuggestion.value?.code || '',
+      author: form.author,
+      title: form.title,
+      publishYear: edition.publishYear,
+    });
+  }
+}, { immediate: true });
 
 watch(() => form.title, (title) => {
   clearTimeout(duplicateTimer);
@@ -187,8 +219,9 @@ onBeforeUnmount(() => { clearTimeout(duplicateTimer); ++duplicateRequest; });
       <label>
         Phân loại
         <input v-model="form.classification" type="text" maxlength="100" aria-describedby="classification-help" placeholder="Ví dụ: 005.1" />
-        <small id="classification-help">Nhập ký hiệu theo bảng phân loại thư viện đang sử dụng. Nếu chưa rõ, để trống và nhờ cán bộ biên mục tra cứu.</small>
+        <small id="classification-help">Mã DDC được gợi ý từ chủ đề khi có từ khóa phù hợp; hãy kiểm tra và có thể sửa theo quy tắc biên mục của thư viện.</small>
       </label>
+      <p v-if="classificationSuggestion" class="record-form__hint" role="status">Gợi ý theo chủ đề: <strong>{{ classificationSuggestion.code }} · {{ classificationSuggestion.label }}</strong><button v-if="form.classification !== classificationSuggestion.code" type="button" class="record-form__suggestion" @click="applyClassificationSuggestion">Dùng mã gợi ý</button></p>
       <p v-if="checkingDuplicates" class="record-form__hint" role="status">Đang kiểm tra bản ghi tương tự…</p>
       <aside v-else-if="similarRecords.length" class="record-form__duplicates" role="status"><strong>Có thể đã tồn tại bản ghi tương tự:</strong><ul><li v-for="candidate in similarRecords" :key="candidate.id"><RouterLink :to="{ name: 'catalog-record-detail', params: { id: candidate.id } }">{{ candidate.title }}</RouterLink><span>{{ candidate.author || 'Chưa có tác giả' }} · {{ statusLabel(candidate.status) }}</span></li></ul><small>Hãy đối chiếu trước khi lưu để tránh tạo trùng.</small></aside>
 
@@ -226,7 +259,8 @@ onBeforeUnmount(() => { clearTimeout(duplicateTimer); ++duplicateRequest; });
           </label>
           <label>
             Mã xếp giá
-            <input v-model="edition.callNumber" type="text" maxlength="100" />
+            <input v-model="edition.callNumber" type="text" maxlength="100" @input="edition.callNumberAuto = false" />
+            <small v-if="edition.callNumberAuto">Tự gợi ý từ mã phân loại, tác giả và năm xuất bản; bạn có thể sửa để dùng mã riêng.</small>
           </label>
           <button type="button" :disabled="editions.length <= 1" :title="editions.length <= 1 ? 'Bản ghi cần ít nhất một ấn bản' : 'Xóa ấn bản này'" :aria-describedby="editions.length <= 1 ? 'edition-required-help' : undefined" @click="removeEdition(index)">Xóa ấn bản</button>
         </div>
