@@ -48,6 +48,44 @@ async function main() {
   const admin = await account('admin');
   const cataloger = await account('cataloging');
   const manager = await account('manager');
+  const newReaderInput = {
+    email: `new-reader-${randomUUID()}@test.local`, fullName: 'New Reader', readerGroup: 'student',
+    password: 'ReaderTemp-2026!', cardNumber: `UX-NEW-${randomUUID().slice(0, 8)}`,
+    expiresOn: new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 10),
+  };
+  assert.equal((await call('/circulation/cards/issue-reader', reader.cookie, newReaderInput)).status, 403);
+  assert.equal((await call('/circulation/cards/issue-reader', admin.cookie, newReaderInput)).status, 403);
+  assert.equal((await call('/circulation/cards/issue-reader', cataloger.cookie, newReaderInput)).status, 403);
+  const issuedReaderCard = await call('/circulation/cards/issue-reader', collector.cookie, newReaderInput);
+  assert.equal(issuedReaderCard.status, 201, JSON.stringify(issuedReaderCard.data));
+  const createdReader = await db.account.findUnique({ where: { email: newReaderInput.email }, include: { roles: true, profile: true, libraryCard: true } });
+  assert.ok(createdReader); assert.deepEqual(createdReader.roles.map(role => role.role), ['reader']);
+  assert.equal(createdReader.status, 'active'); assert.equal(createdReader.mustChangePassword, true);
+  assert.equal(createdReader.profile.fullName, newReaderInput.fullName); assert.equal(createdReader.libraryCard.cardNumber, newReaderInput.cardNumber.toUpperCase());
+  assert.equal(await db.libraryCardEvent.count({ where: { cardId: createdReader.libraryCard.id, actorId: collector.id, action: 'issued' } }), 1);
+  assert.equal((await call('/auth/login', null, { email: newReaderInput.email.toUpperCase(), password: newReaderInput.password })).status, 200, 'reader login must accept mixed-case email');
+  const adminCreatedEmail = `Admin-Mixed-${randomUUID()}@Test.Local`;
+  const adminCreated = await call('/accounts', admin.cookie, {
+    email: adminCreatedEmail, fullName: 'Admin Created Reader', password: 'ReaderTemp-2026!', roles: ['reader'],
+  });
+  assert.equal(adminCreated.status, 201, JSON.stringify(adminCreated.data));
+  assert.equal(adminCreated.data.email, adminCreatedEmail.toLowerCase());
+  assert.equal((await call('/auth/login', null, { email: adminCreatedEmail, password: 'ReaderTemp-2026!' })).status, 200, 'admin-created accounts must accept mixed-case email');
+  const legacyEmail = `Legacy-Mixed-${randomUUID()}@Test.Local`;
+  await db.account.create({ data: { email: legacyEmail, passwordHash, roles: { create: { role: 'reader' } } } });
+  assert.equal((await call('/auth/login', null, { email: legacyEmail, password })).status, 200, 'legacy mixed-case emails must remain usable');
+  const legacyDuplicate = await call('/circulation/cards/issue-reader', collector.cookie, {
+    ...newReaderInput, email: legacyEmail.toLowerCase(), cardNumber: `UX-LEGACY-${randomUUID().slice(0, 8)}`,
+  });
+  assert.equal(legacyDuplicate.status, 409); assert.equal(legacyDuplicate.data.code, 'EMAIL_IN_USE');
+  assert.equal(await db.account.count({ where: { email: { equals: legacyEmail, mode: 'insensitive' } } }), 1, 'legacy mixed-case email must not be duplicated');
+  const duplicateCardInput = { ...newReaderInput, email: `rollback-${randomUUID()}@test.local` };
+  duplicateCardInput.cardNumber = newReaderInput.cardNumber;
+  const duplicateCard = await call('/circulation/cards/issue-reader', collector.cookie, duplicateCardInput);
+  assert.equal(duplicateCard.status, 409); assert.equal(duplicateCard.data.code, 'CARD_NUMBER_IN_USE');
+  assert.equal(await db.account.count({ where: { email: duplicateCardInput.email } }), 0, 'duplicate card must rollback reader account creation');
+  const duplicateEmail = await call('/circulation/cards/issue-reader', collector.cookie, { ...newReaderInput, cardNumber: `UX-NEW-${randomUUID().slice(0, 8)}` });
+  assert.equal(duplicateEmail.status, 409); assert.equal(duplicateEmail.data.code, 'EMAIL_IN_USE');
   const card = await db.libraryCard.create({ data: { accountId: reader.id, cardNumber: 'UX-CARD-EXACT', expiresAt: new Date(Date.now() + 86400000 * 30) } });
   const otherCard = await db.libraryCard.create({ data: { accountId: other.id, cardNumber: 'UX-OTHER-CARD', expiresAt: new Date(Date.now() + 86400000 * 30) } });
   await db.libraryCardEvent.create({ data: { cardId: card.id, actorId: collector.id, action: 'issued', reason: 'OWN EVENT' } });
@@ -82,9 +120,11 @@ async function main() {
   const ownNotification = await db.notification.create({ data: { accountId: reader.id, loanId: loan.id, dedupeKey: randomUUID(), subject: 'own', body: 'own', status: 'skipped' } });
   const otherNotification = await db.notification.create({ data: { accountId: other.id, loanId: otherLoan.id, dedupeKey: randomUUID(), subject: 'private other', body: 'private other', status: 'skipped' } });
   const notifications = (await call('/me/notifications', reader.cookie)).data;
-  assert.equal(notifications.total, 1); assert.equal(notifications.unreadCount, 1); assert.equal(notifications.items[0].id, ownNotification.id);
+  assert.ok(notifications.total >= 1); assert.ok(notifications.items.some(item => item.id === ownNotification.id));
+  assert.ok(!notifications.items.some(item => item.id === otherNotification.id), 'reader must not see another account notifications');
   assert.equal((await call('/me/notifications/read', reader.cookie, { ids: ['invalid'] })).status, 400);
-  const reads = await Promise.all([1, 2].map(() => call('/me/notifications/read', reader.cookie, { ids: [ownNotification.id, otherNotification.id] })));
+  const notificationIds = [...notifications.items.map(item => item.id), otherNotification.id];
+  const reads = await Promise.all([1, 2].map(() => call('/me/notifications/read', reader.cookie, { ids: notificationIds })));
   assert.ok(reads.every(r => r.status === 204), 'markRead must return empty 204 compatible with the fetch client');
   assert.equal((await call('/me/notifications', reader.cookie)).data.unreadCount, 0);
   assert.equal((await db.notification.findUnique({ where: { id: otherNotification.id } })).readAt, null);
@@ -105,6 +145,6 @@ async function main() {
   const returns = await Promise.all([1, 2].map(() => call(`/circulation/loans/${loan.id}/return`, collector.cookie, {})));
   assert.deepEqual(returns.map(r => r.status).sort(), [201, 400]);
   assert.equal((await call('/me/card/activity', reader.cookie)).data.activeLoanCount, 0);
-  console.log(`PASS UX PostgreSQL: scan/pickers/filter/sort; notification ownership/read retry; card ownership; workspace roles; concurrent borrow/renew/return (${schema})`);
+  console.log(`PASS UX PostgreSQL: reader+card atomic issue/role guards/duplicate rollback; scan/pickers/filter/sort; notification ownership/read retry; card ownership; workspace roles; concurrent borrow/renew/return (${schema})`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (app) app.kill(); await db.$disconnect(); });

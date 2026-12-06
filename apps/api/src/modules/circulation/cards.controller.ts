@@ -3,10 +3,12 @@ import { z } from 'zod';
 import {
   libraryCardActionSchema,
   libraryCardCreateSchema,
+  libraryCardCreateReaderSchema,
   libraryCardListQuerySchema,
   libraryCardRenewSchema,
   type LibraryCardAction,
   type LibraryCardCreate,
+  type LibraryCardCreateReader,
   type LibraryCardDto,
   type LibraryCardListQuery,
   type LibraryCardRenew,
@@ -49,6 +51,15 @@ export class CardsController {
     @Body(new ZodValidationPipe(libraryCardCreateSchema)) body: LibraryCardCreate,
   ): Promise<LibraryCardDto> {
     return this.cards.issue(body, session.accountId);
+  }
+
+  @Post('issue-reader')
+  @RequirePermissions('readers:create')
+  createReaderAndIssue(
+    @CurrentSession() session: SessionContext,
+    @Body(new ZodValidationPipe(libraryCardCreateReaderSchema)) body: LibraryCardCreateReader,
+  ): Promise<LibraryCardDto> {
+    return this.cards.createReaderAndIssue(body, session.accountId);
   }
 
   @Post(':id/renew')

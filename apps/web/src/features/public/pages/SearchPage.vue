@@ -127,17 +127,19 @@ onBeforeUnmount(() => { mobileQuery?.removeEventListener('change', updateMobile)
 
 <template>
   <section class="public-search">
-    <header class="public-search__intro">
-      <p class="eyebrow">Khám phá tri thức</p><h1>Tra cứu tài liệu thư viện</h1>
-      <p>Tìm theo tên sách, tác giả hoặc chủ đề. Có thể nhập tiếng Việt không dấu.</p>
-    </header>
-    <form class="public-search__filters" role="search" @submit.prevent="submitSearch">
-      <div class="public-search__quick">
-        <label>Từ khóa<input v-model="form.q" type="search" placeholder="Tên sách, tác giả, chủ đề…" /></label>
-        <button type="submit" :disabled="loading">Tìm tài liệu</button>
-        <button type="button" class="secondary" :aria-expanded="mobile ? undefined : advanced" :aria-haspopup="mobile ? 'dialog' : undefined" :aria-controls="mobile ? 'search-filter-dialog' : 'search-filter-desktop'" @click="openFilters">{{ mobile ? 'Bộ lọc' : advanced ? 'Thu gọn bộ lọc' : 'Bộ lọc' }}<span v-if="activeFilterCount"> ({{ activeFilterCount }})</span></button>
-      </div>
-    </form>
+    <section class="public-search__hero" aria-label="Tìm trong danh mục thư viện">
+      <header class="public-search__intro">
+        <p class="eyebrow">Thư viện · Tra cứu tài liệu</p><h1>Khám phá tri thức trong thư viện</h1>
+        <p>Tìm sách theo nhan đề, tác giả hoặc chủ đề. Hỗ trợ từ khóa tiếng Việt không dấu.</p>
+      </header>
+      <form class="public-search__filters" role="search" @submit.prevent="submitSearch">
+        <div class="public-search__quick">
+          <label>Từ khóa<input v-model="form.q" type="search" placeholder="Nhập tên sách, tác giả, chủ đề…" /></label>
+          <button type="submit" :disabled="loading">{{ loading ? 'Đang tìm…' : 'Tìm tài liệu' }}</button>
+          <button type="button" class="secondary" :aria-expanded="mobile ? undefined : advanced" :aria-haspopup="mobile ? 'dialog' : undefined" :aria-controls="mobile ? 'search-filter-dialog' : 'search-filter-desktop'" @click="openFilters">{{ mobile ? 'Bộ lọc' : advanced ? 'Bộ lọc nâng cao' : 'Bộ lọc' }}<span v-if="activeFilterCount"> ({{ activeFilterCount }})</span></button>
+        </div>
+      </form>
+    </section>
     <div v-show="advanced && !mobile" id="search-filter-desktop" class="public-search__desktop-panel"></div>
     <dialog id="search-filter-dialog" ref="filterDialog" class="public-search__dialog" aria-labelledby="search-filter-heading" @close="restoreFilterFocus" @click="$event.target === $event.currentTarget && closeFilters()">
       <header><h2 id="search-filter-heading">Lọc tài liệu</h2><button type="button" aria-label="Đóng bộ lọc" @click="closeFilters">×</button></header>
@@ -173,7 +175,7 @@ onBeforeUnmount(() => { mobileQuery?.removeEventListener('change', updateMobile)
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="loading" class="empty-state" role="status">Đang tải danh mục…</div>
     <template v-else-if="results && !error">
-      <p class="public-search__count" aria-live="polite">{{ results.total }} tài liệu phù hợp</p>
+      <div class="public-search__results-heading"><div><p class="eyebrow">Danh mục thư viện</p><h2>Kết quả tra cứu</h2></div><p class="public-search__count" aria-live="polite"><strong>{{ results.total }}</strong> tài liệu phù hợp</p></div>
       <div v-if="results.items.length" class="public-search__grid">
         <article v-for="record in results.items" :key="record.id" class="public-book-card">
           <span class="public-book-card__mark" aria-hidden="true">{{ record.classification || 'SÁCH' }}</span>
@@ -194,22 +196,27 @@ onBeforeUnmount(() => { mobileQuery?.removeEventListener('change', updateMobile)
 </template>
 
 <style scoped>
-.public-search__intro { padding: 24px 28px; background: #edf3fc; border-left: 4px solid var(--gold); border-radius: 12px; }
-.public-search__intro h1 { margin: 8px 0; }.public-search__intro p:last-child { margin-bottom: 0; color: var(--muted); }
-.public-search__filters { display: block; margin: 22px 0 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
+.public-search__hero { display: grid; grid-template-columns: minmax(250px, .78fr) minmax(420px, 1.22fr); align-items: center; gap: clamp(24px, 4vw, 58px); margin-bottom: 20px; padding: clamp(24px, 3.4vw, 42px); background: linear-gradient(115deg, #f1f5fb 0%, #f8faff 70%, #fbf8ec 100%); border: 1px solid #dce5f1; border-left: 4px solid var(--gold); border-radius: 15px; }
+.public-search__intro .eyebrow, .public-search__results-heading .eyebrow { margin: 0; color: #82702e; font-size: .7rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.public-search__intro h1 { max-width: 14ch; margin: 9px 0 10px; color: var(--navy-deep); font-size: clamp(1.8rem, 3.2vw, 2.55rem); line-height: 1.1; text-wrap: balance; }
+.public-search__intro p:last-child { max-width: 46ch; margin: 0; color: var(--muted); line-height: 1.6; }
+.public-search__filters { display: block; min-width: 0; padding: 17px; background: #fff; border: 1px solid #d9e2ef; border-radius: 11px; box-shadow: 0 8px 22px #233b650b; }
 .public-search__filter-panel { display: grid; grid-template-columns: 1fr; gap: 18px; padding: 20px; }
 .public-search__desktop-panel { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f8faff; }
-.public-search__quick { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: end; }.public-search__quick button { min-height: 42px; }
+.public-search__quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }.public-search__quick label { grid-column: 1 / -1; }.public-search__quick button { min-height: 42px; }.public-search__quick button[type="submit"] { min-width: 130px; color: #fff; background: var(--navy); border: 1px solid var(--navy); border-radius: 8px; font: inherit; font-weight: 650; cursor: pointer; transition: background-color .16s ease, transform .16s ease; }.public-search__quick button[type="submit"]:hover:not(:disabled) { background: #172f6c; transform: translateY(-1px); }.public-search__quick button:disabled { opacity: .6; cursor: wait; }
 .public-search__advanced { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 18px 14px; }.public-search__advanced small { color: var(--muted); font-size: .75rem; font-weight: 400; line-height: 1.5; }.public-search__advanced label { min-width: 0; align-content: start; }.public-search__advanced select,.public-search__advanced input { min-height: 44px; width: 100%; }
 .public-search__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: center; }.public-search__available { display: flex; gap: 8px; align-items: center; }.public-search__available input { width: 18px; height: 18px; }
 .public-search__filter-actions { display: flex; gap: 12px; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--line); }
 .public-search__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px; }.public-search__chips>span { color: var(--muted); font-size: .8rem; }.public-search__chips button { background: #edf2fa; color: var(--navy); font-size: .8rem; border-radius: 999px; }
 .public-search__dialog { width: min(540px, calc(100% - 24px)); max-height: calc(100dvh - 32px); padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: white; }
 .public-search__dialog::backdrop { background: #10233f99; }.public-search__dialog>header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }.public-search__dialog h2 { margin: 0; font-size: 1.15rem; }.public-search__dialog>header button { min-width: 42px; min-height: 42px; background: transparent; color: var(--navy); font-size: 1.4rem; border: 1px solid var(--line); }
-.public-search__count { color: var(--muted); font-size: .86rem; }.public-search__grid { display: grid; gap: 12px; }
-.public-book-card { display: flex; gap: 17px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }.public-book-card__mark { display: grid; place-items: center; width: 64px; min-height: 90px; flex: 0 0 auto; padding: 6px; text-align: center; overflow-wrap: anywhere; color: var(--navy); background: #edf2fa; border: 1px solid #d8e1ef; border-left: 5px solid var(--gold); border-radius: 4px 8px 8px 4px; font-size: .72rem; font-weight: 700; }
+.public-search__results-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 26px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }.public-search__results-heading h2 { margin: 5px 0 0; color: var(--navy-deep); font-size: 1.25rem; }
+.public-search__count { margin: 0; color: var(--muted); font-size: .86rem; }.public-search__count strong { color: var(--navy); }.public-search__grid { display: grid; gap: 12px; }
+.public-book-card { display: flex; gap: 17px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }.public-book-card:hover { border-color: #bfcee2; box-shadow: 0 9px 24px #233b650b; transform: translateY(-1px); }.public-book-card__mark { display: grid; place-items: center; width: 64px; min-height: 90px; flex: 0 0 auto; padding: 6px; text-align: center; overflow-wrap: anywhere; color: var(--navy); background: #edf2fa; border: 1px solid #d8e1ef; border-left: 5px solid var(--gold); border-radius: 4px 8px 8px 4px; font-size: .72rem; font-weight: 700; }
 .public-book-card__body { min-width: 0; }.public-book-card h2 { margin: 0 0 5px; font-size: 1.05rem; }.public-book-card p { margin: 0 0 10px; color: var(--muted); font-size: .86rem; }.public-book-card dl { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 12px; font-size: .78rem; }.public-book-card dl div { display: flex; gap: 6px; }.public-book-card dt { color: var(--muted); }.public-book-card dd { margin: 0; }.public-book-card__shelf { margin-top: 10px !important; }
 .public-search__pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 24px 0; }
-@media (max-width: 680px) { .public-search__quick { grid-template-columns: 1fr 1fr; }.public-search__quick label { grid-column: 1 / -1; }.public-search__advanced { grid-template-columns: 1fr 1fr; }.public-search__options { grid-template-columns: 1fr; }.public-search__filter-actions { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 16px 20px; background: white; }.public-search__filter-actions button { flex: 1; min-height: 44px; } }
-@media (max-width: 440px) { .public-search__advanced { grid-template-columns: 1fr; }.public-book-card { padding: 12px; gap: 10px; }.public-book-card__mark { width: 44px; } }
+@media (max-width: 900px) { .public-search__hero { grid-template-columns: 1fr; gap: 20px; }.public-search__intro h1 { max-width: none; } }
+@media (max-width: 680px) { .public-search__hero { margin-bottom: 16px; padding: 22px; }.public-search__quick { grid-template-columns: 1fr 1fr; }.public-search__quick label { grid-column: 1 / -1; }.public-search__advanced { grid-template-columns: 1fr 1fr; }.public-search__options { grid-template-columns: 1fr; }.public-search__filter-actions { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 16px 20px; background: white; }.public-search__filter-actions button { flex: 1; min-height: 44px; }.public-search__results-heading { align-items: center; } }
+@media (max-width: 440px) { .public-search__quick { grid-template-columns: 1fr; }.public-search__quick button { width: 100%; }.public-search__advanced { grid-template-columns: 1fr; }.public-search__results-heading { align-items: flex-start; flex-direction: column; }.public-book-card { padding: 12px; gap: 10px; }.public-book-card__mark { width: 44px; } }
+@media (prefers-reduced-motion: reduce) { .public-search__quick button[type="submit"], .public-book-card { transition: none; }.public-search__quick button[type="submit"]:hover, .public-book-card:hover { transform: none; } }
 </style>

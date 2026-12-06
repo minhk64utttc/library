@@ -76,12 +76,17 @@ onMounted(() => void load());
 
 <template>
   <section class="digital-library" aria-labelledby="digital-library-title">
-    <header class="digital-library__heading"><p class="eyebrow">Kho tài nguyên mở</p><h1 id="digital-library-title">Học liệu số</h1><p>Tra cứu và tải tài liệu đã được thư viện công bố ở mức truy cập công khai.</p></header>
-    <form class="digital-library__search" role="search" @submit.prevent="search"><label for="digital-search">Tìm theo tên tài liệu hoặc tác giả</label><div><input id="digital-search" v-model="query" type="search" placeholder="Nhập từ khóa…" /><button type="submit" :disabled="loading">Tìm tài liệu</button></div></form>
+    <section class="digital-library__hero" aria-label="Tìm học liệu số">
+      <header class="digital-library__heading"><p class="eyebrow">Thư viện · Học liệu số</p><h1 id="digital-library-title">Học liệu trong tầm tay</h1><p>Tìm và tải tài liệu số do thư viện và cộng đồng UTC chia sẻ.</p></header>
+      <form class="digital-library__search" role="search" @submit.prevent="search"><label for="digital-search">Tìm theo tên tài liệu hoặc tác giả</label><div><input id="digital-search" v-model="query" type="search" placeholder="Nhập tên tài liệu, tác giả…" /><button type="submit" :disabled="loading">{{ loading ? 'Đang tìm…' : 'Tìm học liệu' }}</button></div></form>
+    </section>
     <p v-if="error" class="digital-library__error" role="alert">{{ error }}</p>
     <p v-if="loading" class="digital-library__empty" role="status">Đang tìm trong kho học liệu…</p>
     <template v-else-if="result">
-      <p class="digital-library__count">Kết quả: <strong>{{ result.total }}</strong> tài liệu công khai<span v-if="memberAccess"> · <strong>{{ memberTotal }}</strong> tài liệu thành viên</span></p>
+      <div class="digital-library__section-heading">
+        <div><p class="eyebrow">Truy cập mở</p><h2>Tài liệu công khai</h2></div>
+        <span class="digital-library__section-count">{{ result.total }} tài liệu</span>
+      </div>
       <div v-if="result.items.length" class="digital-library__grid">
         <article v-for="record in result.items" :key="record.submissionCode" class="digital-record">
           <span class="digital-record__eyebrow">{{ record.submissionCode }}<span v-if="record.publishedYear"> · {{ record.publishedYear }}</span></span>
@@ -95,9 +100,11 @@ onMounted(() => void load());
       <nav v-if="pages > 1" class="digital-library__pagination" aria-label="Phân trang học liệu số"><button type="button" :disabled="page <= 1" @click="load(page - 1)">Trước</button><span>Trang {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" @click="load(page + 1)">Sau</button></nav>
     </template>
     <section v-if="memberAccess" class="digital-members" aria-labelledby="digital-members-title">
-      <h2 id="digital-members-title">Học liệu dành cho bạn đọc</h2>
-      <p class="digital-members__hint">{{ session.isAuthenticated ? 'Bạn đã đăng nhập. Các tài liệu dưới đây được hiển thị theo quyền của tài khoản.' : 'Đăng nhập để xem và tải tài liệu giới hạn cho thành viên thư viện.' }}</p>
-      <p class="digital-library__count">{{ memberTotal }} tài liệu thành viên phù hợp</p>
+      <div class="digital-library__section-heading digital-library__section-heading--members">
+        <div><p class="eyebrow">Dành cho thành viên</p><h2 id="digital-members-title">Học liệu bạn đọc</h2></div>
+        <span class="digital-library__section-count">{{ memberTotal }} tài liệu</span>
+      </div>
+      <p class="digital-members__hint">{{ session.isAuthenticated ? 'Tài liệu hiển thị theo quyền truy cập của tài khoản.' : 'Đăng nhập để xem và tải tài liệu dành cho thành viên.' }}</p>
       <div class="digital-library__grid">
         <article v-for="record in memberItems" :key="record.submissionId" class="digital-record">
           <span class="digital-record__eyebrow">{{ record.submissionCode }}<span v-if="record.publishedYear"> · {{ record.publishedYear }}</span></span>
@@ -116,30 +123,38 @@ onMounted(() => void load());
 </template>
 
 <style scoped>
-.digital-library__heading { margin-bottom: 22px; }
-.digital-members { margin-top: 30px; }
-.digital-members > h2 { color: var(--navy-deep); }
-.digital-members__hint { color: var(--muted); }
-.digital-library__heading h1 { margin: 6px 0; color: var(--navy-deep); font-size: clamp(1.6rem, 3vw, 2.2rem); }
-.digital-library__heading > p:last-child, .digital-library__count { color: var(--muted); }
-.digital-library__search { display: grid; gap: 8px; margin: 20px 0; padding: 17px; background: #f8faff; border: 1px solid var(--line); border-radius: 10px; }
-.digital-library__search label { font-size: .82rem; font-weight: 650; }
+.digital-library__hero { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(420px, 1.2fr); align-items: center; gap: clamp(24px, 4vw, 58px); margin-bottom: 30px; padding: clamp(24px, 3.4vw, 42px); background: linear-gradient(115deg, #f1f5fb 0%, #f8faff 70%, #fbf8ec 100%); border: 1px solid #dce5f1; border-left: 4px solid var(--gold); border-radius: 15px; }
+.digital-library__heading .eyebrow, .digital-library__section-heading .eyebrow { margin: 0; color: #82702e; font-size: .7rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.digital-library__heading h1 { max-width: 12ch; margin: 9px 0 10px; color: var(--navy-deep); font-size: clamp(2rem, 3.4vw, 2.8rem); line-height: 1.08; text-wrap: balance; }
+.digital-library__heading > p:last-child { max-width: 46ch; margin: 0; color: var(--muted); line-height: 1.6; }
+.digital-library__search { display: grid; gap: 9px; padding: 18px; background: #fff; border: 1px solid #d9e2ef; border-radius: 11px; box-shadow: 0 8px 22px #233b650b; }
+.digital-library__search label { color: var(--navy-deep); font-size: .82rem; font-weight: 700; }
 .digital-library__search > div { display: flex; gap: 9px; }
-.digital-library__search input { flex: 1; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
-.digital-library__search button, .digital-record__footer button { min-height: 40px; padding: 8px 14px; color: white; background: var(--navy); border: 0; border-radius: 7px; font: inherit; font-weight: 650; cursor: pointer; }
+.digital-library__search input { flex: 1; min-width: 0; min-height: 48px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.digital-library__search button, .digital-record__footer button { min-height: 42px; padding: 9px 16px; color: white; background: var(--navy); border: 0; border-radius: 8px; font: inherit; font-weight: 650; cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
+.digital-library__search button:hover:not(:disabled), .digital-record__footer button:hover:not(:disabled) { background: #172f6c; transform: translateY(-1px); }
 .digital-library__search button:disabled, .digital-record__footer button:disabled { opacity: .6; cursor: wait; }
-.digital-library__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-.digital-record { display: flex; flex-direction: column; min-height: 245px; padding: 18px; border: 1px solid var(--line); border-radius: 11px; }
+.digital-library__section-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.digital-library__section-heading h2 { margin: 5px 0 0; color: var(--navy-deep); font-size: 1.25rem; }
+.digital-library__section-count { flex: 0 0 auto; padding: 6px 11px; color: var(--navy); background: #edf2fa; border-radius: 999px; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.digital-library__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
+.digital-record { display: flex; flex-direction: column; min-height: 228px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.digital-record:hover { border-color: #bfcee2; box-shadow: 0 9px 24px #233b650b; transform: translateY(-2px); }
 .digital-record__eyebrow { color: var(--muted); font-size: .7rem; letter-spacing: .05em; }
 .digital-record h2 { margin: 8px 0 5px; color: var(--navy-deep); font-size: 1.03rem; }
 .digital-record__author { margin: 0; color: var(--muted); font-size: .79rem; }
-.digital-record__abstract { display: -webkit-box; overflow: hidden; margin: 12px 0; color: #40516a; font-size: .84rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.digital-record__abstract { display: -webkit-box; overflow: hidden; margin: 12px 0; color: #40516a; font-size: .84rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .digital-record__footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
-.digital-record__footer span { color: var(--muted); font-size: .72rem; }
+.digital-record__footer span { min-width: 0; color: var(--muted); font-size: .72rem; line-height: 1.45; }
+.digital-members { margin-top: 38px; padding-top: 28px; border-top: 1px solid var(--line); }
+.digital-library__section-heading--members { margin-bottom: 8px; }
+.digital-members__hint { margin: 0 0 14px; color: var(--muted); font-size: .86rem; }
 .digital-library__empty { padding: 22px; color: var(--muted); text-align: center; background: #f8faff; border-radius: 9px; }
 .digital-library__error { padding: 12px; color: #873535; background: #fff1ef; border-radius: 8px; }
 .digital-library__pagination { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 20px 0; color: var(--muted); font-size: .82rem; }
 .digital-library__pagination button { min-height: 35px; padding: 5px 11px; }
-@media (max-width: 700px) { .digital-library__grid { grid-template-columns: 1fr; } }
-@media (max-width: 450px) { .digital-library__search > div, .digital-record__footer { align-items: stretch; flex-direction: column; } }
+@media (max-width: 900px) { .digital-library__hero { grid-template-columns: 1fr; gap: 20px; }.digital-library__heading h1 { max-width: none; } }
+@media (max-width: 700px) { .digital-library__grid { grid-template-columns: 1fr; }.digital-library__hero { margin-bottom: 24px; padding: 22px; } }
+@media (max-width: 450px) { .digital-library__search > div, .digital-record__footer { align-items: stretch; flex-direction: column; }.digital-library__section-heading { align-items: center; }.digital-record__footer button { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .digital-library__search button, .digital-record, .digital-record__footer button { transition: none; }.digital-record:hover, .digital-library__search button:hover { transform: none; } }
 </style>
