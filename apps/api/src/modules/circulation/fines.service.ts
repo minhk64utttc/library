@@ -91,7 +91,10 @@ export class FinesService {
     }
     const now = this.clock.now();
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey})::bigint)`;
+      // The lock function returns PostgreSQL `void`, which Prisma cannot deserialize.
+      // Evaluate it in a boolean expression so the transaction lock is acquired while
+      // the raw query returns a Prisma-supported scalar.
+      await tx.$queryRaw<boolean[]>`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey})::bigint) IS NULL`;
       await tx.$queryRaw`SELECT id FROM "Fine" WHERE id = ${id} FOR UPDATE`;
       const prior = await tx.finePayment.findUnique({ where: { idempotencyKey }, include: RECEIPT_INCLUDE });
       if (prior) {

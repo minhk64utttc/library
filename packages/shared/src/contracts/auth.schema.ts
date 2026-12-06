@@ -5,7 +5,7 @@ import { ROLES } from '../auth/roles';
 export const roleSchema = z.enum(ROLES);
 
 export const loginInputSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(8).max(200),
 });
 

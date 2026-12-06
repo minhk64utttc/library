@@ -72,16 +72,27 @@ export class AccountsService {
 
   async create(input: AccountCreate): Promise<AccountDto> {
     try {
-      const created = await this.prisma.account.create({
-        data: {
-          email: input.email,
-          passwordHash: await hash(input.password),
-          status: input.status,
-          mustChangePassword: input.mustChangePassword,
-          roles: { create: input.roles.map((role) => ({ role })) },
-          profile: { create: { fullName: input.fullName, readerGroup: input.readerGroup } },
-        },
-        include: ACCOUNT_INCLUDE,
+      const passwordHash = await hash(input.password);
+      const created = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw<boolean[]>`SELECT pg_advisory_xact_lock(hashtext(lower(${input.email}))::bigint) IS NULL`;
+        const existing = await tx.account.findFirst({
+          where: { email: { equals: input.email, mode: 'insensitive' } },
+          select: { id: true },
+        });
+        if (existing) {
+          throw new ConflictException({ code: 'DUPLICATE', message: 'Email đã tồn tại' });
+        }
+        return tx.account.create({
+          data: {
+            email: input.email,
+            passwordHash,
+            status: input.status,
+            mustChangePassword: input.mustChangePassword,
+            roles: { create: input.roles.map((role) => ({ role })) },
+            profile: { create: { fullName: input.fullName, readerGroup: input.readerGroup } },
+          },
+          include: ACCOUNT_INCLUDE,
+        });
       });
       return this.toDto(created);
     } catch (error) {

@@ -6,7 +6,7 @@ import { pageQuerySchema } from './pagination.schema';
 const roleSchema = z.enum(ROLES);
 
 export const accountCreateSchema = z.object({
-  email: z.string().email().max(200),
+  email: z.string().trim().email().max(200).toLowerCase(),
   fullName: z.string().trim().min(1).max(200),
   readerGroup: z.enum(['student', 'lecturer', 'staff', 'other']).default('student'),
   password: z.string().min(8).max(200),

@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import type { Role } from '@thu-vien/shared';
 import { useSessionStore } from '@/features/auth/session.store';
 
-const props = withDefaults(defineProps<{ workspace?: boolean }>(), { workspace: false });
+const props = withDefaults(defineProps<{ workspace?: boolean; showWorkspaceSwitch?: boolean }>(), { workspace: false, showWorkspaceSwitch: true });
 const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
@@ -22,7 +22,7 @@ const profilePath = computed(() => props.workspace || !hasReaderRole.value ? '/a
 const passwordPath = computed(() => props.workspace || !hasReaderRole.value ? '/account/security' : '/me/security');
 const initial = computed(() => session.account?.fullName.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'T');
 const roleLabels: Record<Role, string> = { reader: 'Bạn đọc', circulation: 'Cán bộ mượn trả', cataloging: 'Cán bộ biên mục', inventory: 'Cán bộ kiểm kê', digital: 'Cán bộ học liệu số', manager: 'Quản lý thư viện', admin: 'Quản trị hệ thống' };
-const roleDescription = computed(() => session.account?.roles.map(role => roleLabels[role]).join(' · '));
+const roleDescription = computed(() => !props.workspace && hasReaderRole.value ? 'Bạn đọc' : session.account?.roles.map(role => roleLabels[role]).join(' · '));
 
 function close(restoreFocus = false): void { open.value = false; if (restoreFocus) trigger.value?.focus(); }
 function closeOnViewportChange(): void { close(); }
@@ -77,16 +77,16 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); do
     <div v-if="open" :id="panelId" ref="panel" class="account-control__panel" :style="panelPosition" @keydown="moveFocus">
       <div class="account-control__identity"><strong>{{ session.account?.fullName }}</strong><small>{{ roleDescription }}</small><span>{{ session.account?.email }}</span></div>
       <nav aria-label="Các mục tài khoản">
-        <template v-if="!workspace && hasReaderRole">
+        <div v-if="!workspace && hasReaderRole" class="account-control__reader-links" aria-label="Hoạt động bạn đọc">
           <RouterLink to="/me/loans">Đang mượn</RouterLink>
           <RouterLink to="/me/reservations">Đặt trước</RouterLink>
           <RouterLink to="/me/fines">Khoản phạt</RouterLink>
           <RouterLink to="/me/digital">Hồ sơ nộp</RouterLink>
-        </template>
+        </div>
         <RouterLink :to="profilePath">{{ workspace || !hasReaderRole ? 'Hồ sơ cá nhân' : 'Hồ sơ & thẻ' }}</RouterLink>
         <RouterLink :to="passwordPath">Bảo mật / Đổi mật khẩu</RouterLink>
-        <RouterLink v-if="workspace && hasReaderRole" class="account-control__switch" to="/me/loans">Chuyển sang cổng bạn đọc →</RouterLink>
-        <RouterLink v-if="!workspace && hasStaffRole" class="account-control__switch" to="/">Chuyển sang nghiệp vụ thư viện →</RouterLink>
+        <RouterLink v-if="showWorkspaceSwitch && workspace && hasReaderRole" class="account-control__switch" to="/me/loans">Chuyển sang cổng bạn đọc →</RouterLink>
+        <RouterLink v-if="showWorkspaceSwitch && !workspace && hasStaffRole" class="account-control__switch" to="/">Chuyển sang nghiệp vụ thư viện →</RouterLink>
       </nav>
       <p v-if="error" role="alert">{{ error }}</p>
       <button class="account-control__logout" type="button" :disabled="pending" @click="logout">{{ pending ? 'Đang đăng xuất…' : 'Đăng xuất' }}</button>
@@ -103,6 +103,8 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); do
 .account-control__identity { display: grid; gap: 5px; padding: 12px; margin-bottom: 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .account-control__identity strong { font-size: .9rem; }.account-control__identity small,.account-control__identity span { color: var(--muted); font-size: .75rem; }
 .account-control__panel nav { display: grid; gap: 2px; }
+.account-control__reader-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.account-control__panel nav > .account-control__reader-links a { min-width: 0; }
 .account-control__panel nav a { display: block; padding: 10px 12px; color: var(--navy); border-radius: 7px; text-decoration: none; font-size: .8rem; }
 .account-control__panel nav a:hover { background: var(--canvas); }
 .account-control__panel nav .account-control__switch { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0; font-weight: 600; }

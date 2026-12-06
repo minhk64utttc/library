@@ -2,6 +2,7 @@ import type {
   LibraryCardAction,
   LibraryCardBorrowerDto,
   LibraryCardCreate,
+  LibraryCardCreateReader,
   LibraryCardDto,
   LibraryCardListQuery,
   LibraryCardRenew,
@@ -25,6 +26,10 @@ export function findCardBorrowers(q: string): Promise<LibraryCardBorrowerDto[]> 
 
 export function issueCard(input: LibraryCardCreate): Promise<LibraryCardDto> {
   return apiFetch<LibraryCardDto>('/circulation/cards', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function createReaderAndIssueCard(input: LibraryCardCreateReader): Promise<LibraryCardDto> {
+  return apiFetch<LibraryCardDto>('/circulation/cards/issue-reader', { method: 'POST', body: JSON.stringify(input) });
 }
 
 export function renewCard(id: string, input: LibraryCardRenew): Promise<LibraryCardDto> {

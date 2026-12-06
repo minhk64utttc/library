@@ -13,11 +13,13 @@ const borrowerSearch = ref('');
 const loadingBorrowers = ref(false);
 const loading = ref(false);
 const issuing = ref(false);
+const issueMode = ref<'new' | 'existing'>('new');
 const pendingId = ref('');
 const error = ref('');
 const notice = ref('');
 const search = reactive({ q: '', status: '' as LibraryCardStatus | '' });
 const issueForm = reactive({ accountId: '', cardNumber: '', expiresOn: '' });
+const newReaderForm = reactive({ fullName: '', email: '', readerGroup: 'student' as 'student' | 'lecturer' | 'staff' | 'other', password: '', cardNumber: '', expiresOn: '' });
 const renewForms = reactive<Record<string, { expiresOn: string; reason: string }>>({});
 const actionReasons = reactive<Record<string, string>>({});
 
@@ -94,6 +96,27 @@ async function issue(): Promise<void> {
   }
 }
 
+async function createReaderAndIssue(): Promise<void> {
+  if (issuing.value) return;
+  issuing.value = true;
+  error.value = '';
+  notice.value = '';
+  try {
+    const card = await cardsApi.createReaderAndIssueCard(newReaderForm);
+    notice.value = `Đã tạo hồ sơ ${card.borrowerName} và cấp thẻ ${card.cardNumber}. Bạn đọc cần đổi mật khẩu khi đăng nhập lần đầu.`;
+    Object.assign(newReaderForm, { fullName: '', email: '', password: '', cardNumber: '', expiresOn: '' });
+    await Promise.all([load(), searchBorrowers()]);
+  } catch (cause) {
+    error.value = cause instanceof ApiError && cause.code === 'EMAIL_IN_USE'
+      ? 'Email này đã có tài khoản. Chuyển sang mục bạn đọc đã có tài khoản để cấp thẻ.'
+      : cause instanceof ApiError && cause.code === 'CARD_NUMBER_IN_USE'
+        ? 'Mã thẻ đã được sử dụng. Hãy nhập mã khác.'
+        : 'Không tạo được hồ sơ và cấp thẻ. Kiểm tra thông tin, ngày hết hạn và thử lại.';
+  } finally {
+    issuing.value = false;
+  }
+}
+
 async function renew(card: LibraryCardDto): Promise<void> {
   if (pendingId.value) return;
   pendingId.value = card.id;
@@ -140,41 +163,55 @@ function formatDate(value: string): string {
 }
 
 watch(() => route.fullPath, () => void load());
-onMounted(() => void load());
+onMounted(() => {
+  void load();
+  void searchBorrowers();
+});
 </script>
 
 <template>
   <section class="cards" aria-labelledby="cards-title">
     <header class="cards__heading">
       <p class="eyebrow">Lưu thông</p>
-      <h1 id="cards-title">Thẻ bạn đọc</h1>
-      <p>Cấp và gia hạn theo ngày cán bộ nhập; khóa hoặc mở khóa đều cần ghi lý do.</p>
+      <h1 id="cards-title">Cấp thẻ thư viện</h1>
+      <p>Chọn bạn đọc chưa có thẻ, nhập mã thẻ và ngày hết hạn để ghi nhận cấp mới. Danh sách phía dưới dùng để tra cứu, gia hạn hoặc khóa thẻ đã cấp.</p>
     </header>
 
     <fieldset class="cards__issue">
       <legend>Cấp thẻ mới</legend>
-      <form class="cards__borrower-search" @submit.prevent="searchBorrowers">
-        <label>Tìm bạn đọc chưa có thẻ
-          <input v-model="borrowerSearch" type="search" placeholder="Tên hoặc email" />
+      <div class="cards__mode" role="group" aria-label="Cách cấp thẻ">
+        <button type="button" :aria-pressed="issueMode === 'new'" @click="issueMode = 'new'">Tạo bạn đọc mới</button>
+        <button type="button" :aria-pressed="issueMode === 'existing'" @click="issueMode = 'existing'">Bạn đọc đã có tài khoản</button>
+      </div>
+      <form v-if="issueMode === 'new'" class="cards__issue-form" @submit.prevent="createReaderAndIssue">
+        <label>Họ và tên<input v-model="newReaderForm.fullName" required maxlength="200" autocomplete="name" /></label>
+        <label>Email đăng nhập<input v-model="newReaderForm.email" type="email" required maxlength="200" autocomplete="email" /></label>
+        <label>Đối tượng
+          <select v-model="newReaderForm.readerGroup"><option value="student">Sinh viên</option><option value="lecturer">Giảng viên</option><option value="staff">Cán bộ, nhân viên</option><option value="other">Khác</option></select>
         </label>
-        <button type="submit" :disabled="loadingBorrowers">{{ loadingBorrowers ? 'Đang tìm…' : 'Tìm bạn đọc' }}</button>
+        <label>Mật khẩu tạm thời<input v-model="newReaderForm.password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" /></label>
+        <label>Mã thẻ<input v-model="newReaderForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" placeholder="Ví dụ: UTC-2026-001" /></label>
+        <label>Ngày hết hạn<input v-model="newReaderForm.expiresOn" type="date" required /></label>
+        <p class="cards__hint">Tài khoản chỉ có quyền Bạn đọc. Mật khẩu tạm thời sẽ phải đổi khi đăng nhập lần đầu.</p>
+        <button type="submit" :disabled="issuing">{{ issuing ? 'Đang tạo và cấp thẻ…' : 'Tạo bạn đọc và cấp thẻ' }}</button>
       </form>
-      <p v-if="!loadingBorrowers && borrowerSearch && borrowers.length === 0" class="cards__hint">Không tìm thấy bạn đọc đang hoạt động chưa có thẻ.</p>
-      <form class="cards__issue-form" @submit.prevent="issue">
-        <label>Chọn bạn đọc
-          <select v-model="issueForm.accountId" required>
-            <option value="">Chọn bạn đọc</option>
-            <option v-for="borrower in borrowers" :key="borrower.id" :value="borrower.id">{{ borrower.fullName }} · {{ borrower.email }}</option>
-          </select>
-        </label>
-        <label>Mã thẻ
-          <input v-model="issueForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" placeholder="Ví dụ: UTC-2026-001" />
-        </label>
-        <label>Ngày hết hạn
-          <input v-model="issueForm.expiresOn" type="date" required />
-        </label>
-        <button type="submit" :disabled="issuing || !issueForm.accountId">{{ issuing ? 'Đang cấp…' : 'Cấp thẻ' }}</button>
-      </form>
+      <template v-else>
+        <form class="cards__borrower-search" @submit.prevent="searchBorrowers">
+          <label>Tìm bạn đọc chưa có thẻ
+            <input v-model="borrowerSearch" type="search" placeholder="Nhập tên hoặc email bạn đọc" />
+          </label>
+          <button type="submit" :disabled="loadingBorrowers">{{ loadingBorrowers ? 'Đang tìm…' : 'Tìm bạn đọc' }}</button>
+        </form>
+        <p v-if="!loadingBorrowers && borrowers.length === 0" class="cards__hint">Không có bạn đọc đã có tài khoản đủ điều kiện cấp thẻ.</p>
+        <form class="cards__issue-form" @submit.prevent="issue">
+          <label>Chọn bạn đọc
+            <select v-model="issueForm.accountId" required><option value="">Chọn bạn đọc</option><option v-for="borrower in borrowers" :key="borrower.id" :value="borrower.id">{{ borrower.fullName }} · {{ borrower.email }}</option></select>
+          </label>
+          <label>Mã thẻ<input v-model="issueForm.cardNumber" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]*" placeholder="Ví dụ: UTC-2026-001" /></label>
+          <label>Ngày hết hạn<input v-model="issueForm.expiresOn" type="date" required /></label>
+          <button type="submit" :disabled="issuing || !issueForm.accountId">{{ issuing ? 'Đang cấp…' : 'Cấp thẻ' }}</button>
+        </form>
+      </template>
     </fieldset>
 
     <form class="cards__filters" @submit.prevent="applyFilters">
@@ -253,6 +290,8 @@ onMounted(() => void load());
 .cards__issue { margin: 0 0 22px; }
 .cards__borrower-search, .cards__issue-form, .cards__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 13px; }
 .cards__borrower-search { margin-bottom: 14px; }
+.cards__mode { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.cards__mode button[aria-pressed="true"] { color: #fff; background: var(--navy); border-color: var(--navy); }
 .cards__borrower-search label { flex: 1 1 260px; }
 .cards__issue-form label { flex: 1 1 190px; }
 .cards__filters { margin-bottom: 18px; padding: 17px; background: #f8faff; border: 1px solid var(--line); border-radius: 11px; }

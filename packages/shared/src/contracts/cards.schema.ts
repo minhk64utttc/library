@@ -15,6 +15,17 @@ export const libraryCardCreateSchema = z.object({
 
 export type LibraryCardCreate = z.infer<typeof libraryCardCreateSchema>;
 
+export const libraryCardCreateReaderSchema = z.object({
+  email: z.string().trim().email().max(200).toLowerCase(),
+  fullName: z.string().trim().min(1).max(200),
+  readerGroup: z.enum(['student', 'lecturer', 'staff', 'other']).default('student'),
+  password: z.string().min(8).max(200),
+  cardNumber: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Mã thẻ chỉ gồm chữ, số và dấu gạch ngang').transform((value) => value.toUpperCase()),
+  expiresOn: dateOnlySchema,
+});
+
+export type LibraryCardCreateReader = z.infer<typeof libraryCardCreateReaderSchema>;
+
 export const libraryCardRenewSchema = z.object({
   expiresOn: dateOnlySchema,
   reason: z.string().trim().max(500).optional(),

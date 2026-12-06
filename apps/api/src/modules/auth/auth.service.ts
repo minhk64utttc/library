@@ -25,10 +25,16 @@ export class AuthService {
   ) {}
 
   async login(input: LoginInput): Promise<LoginResult> {
-    const account = await this.prisma.account.findUnique({
+    const exactAccount = await this.prisma.account.findUnique({
       where: { email: input.email },
       include: { roles: true, profile: true },
     });
+    const caseInsensitiveMatches = exactAccount ? [] : await this.prisma.account.findMany({
+      where: { email: { equals: input.email, mode: 'insensitive' } },
+      include: { roles: true, profile: true },
+      take: 2,
+    });
+    const account = exactAccount ?? (caseInsensitiveMatches.length === 1 ? caseInsensitiveMatches[0] : null);
 
     const passwordMatches = account
       ? await this.passwords.verify(account.passwordHash, input.password)

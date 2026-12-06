@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { hash } from '@node-rs/argon2';
 import { Prisma } from '@prisma/client';
 import type {
   LibraryCardAction,
   LibraryCardBorrowerDto,
   LibraryCardCreate,
+  LibraryCardCreateReader,
   LibraryCardDto,
   LibraryCardListQuery,
   LibraryCardRenew,
@@ -114,6 +116,60 @@ export class CardsService {
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new ConflictException({ code: 'CARD_NUMBER_IN_USE', message: 'Mã thẻ đã được sử dụng' });
+      }
+      throw error;
+    }
+  }
+
+  async createReaderAndIssue(input: LibraryCardCreateReader, actorId: string): Promise<LibraryCardDto> {
+    const now = this.clock.now();
+    const expiresAt = this.expirationDate(input.expiresOn);
+    if (expiresAt <= now) {
+      throw new BadRequestException({ code: 'INVALID_EXPIRY', message: 'Ngày hết hạn phải là ngày trong tương lai' });
+    }
+
+    const passwordHash = await hash(input.password);
+    try {
+      const card = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw<boolean[]>`SELECT pg_advisory_xact_lock(hashtext(lower(${input.email}))::bigint) IS NULL`;
+        const existingAccount = await tx.account.findFirst({
+          where: { email: { equals: input.email, mode: 'insensitive' } },
+          select: { id: true },
+        });
+        if (existingAccount) {
+          throw new ConflictException({ code: 'EMAIL_IN_USE', message: 'Email đã có tài khoản' });
+        }
+        const account = await tx.account.create({
+          data: {
+            email: input.email,
+            passwordHash,
+            status: 'active',
+            mustChangePassword: true,
+            roles: { create: { role: 'reader' } },
+            profile: { create: { fullName: input.fullName, readerGroup: input.readerGroup } },
+          },
+          select: { id: true },
+        });
+        const created = await tx.libraryCard.create({
+          data: { accountId: account.id, cardNumber: input.cardNumber, expiresAt },
+        });
+        await tx.libraryCardEvent.create({
+          data: { cardId: created.id, actorId, action: 'issued', reason: 'Tạo hồ sơ bạn đọc và cấp thẻ tại quầy', newExpiresAt: expiresAt },
+        });
+        return tx.libraryCard.findUniqueOrThrow({ where: { id: created.id }, include: CARD_INCLUDE });
+      });
+      return this.toDto(card, now);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        const target = (error as Prisma.PrismaClientKnownRequestError).meta?.target;
+        const targetText = Array.isArray(target) ? target.join(',') : String(target ?? '');
+        if (targetText.toLowerCase().includes('email')) {
+          throw new ConflictException({ code: 'EMAIL_IN_USE', message: 'Email đã được sử dụng' });
+        }
+        if (targetText.toLowerCase().includes('cardnumber')) {
+          throw new ConflictException({ code: 'CARD_NUMBER_IN_USE', message: 'Mã thẻ đã được sử dụng' });
+        }
+        throw new ConflictException({ code: 'DUPLICATE', message: 'Email hoặc mã thẻ đã được sử dụng' });
       }
       throw error;
     }
